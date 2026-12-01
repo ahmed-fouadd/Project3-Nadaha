@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El Naddaha — النداهة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div id="splash-screen">
+    <div id="splash-canvas-container"></div>
+    <div class="credits">
+      <div>El Naddaha — النداهة</div>
+      <div>Based on a poem by D. Mohamed Gaber Lotfy</div>
+      <div>Interactive piece by Ahmed Fouad</div>
+    </div>
+    <button id="begin-btn" type="button">Begin</button>
+  </div>
+
+  <main id="experience-screen">
+    <div id="en-text"></div>
+    <div id="canvas-container"></div>
+    <div id="ar-text"></div>
+
+    <button id="back-btn" class="nav-arrow" type="button" aria-label="Previous">←</button>
+    <button id="next-btn" class="nav-arrow" type="button" aria-label="Next">→</button>
+  </main>
+</body>
+</html>
