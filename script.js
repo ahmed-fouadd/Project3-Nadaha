@@ -44,7 +44,7 @@ const ScriptPage = [
   {
     en: "I had a place I yearned for to cast off whatever stains of life had clung to me.\n\nTo lay down my worries and pains, wash myself in the blue of the water, and drink my fill from the twilight.",
     ar: "كان لي مكان أهفو إليه لألقي ما علق بي من أدران الحياة.\n\nأودع همومي وآلامي.. أغتسل في زرقة البحر وأرتوي من حمرة الشفق.",
-    imgFile: "9736a363-a66e-4f2a-b129-f6c207c78bc3.jpeg"
+    imgFile: "naddaha-fields.jpeg"
   },
   {
     en: "I used to let my soul rest in that hidden paradise…\n\nuntil I heard faint whispers and saw dim light, knocking at the doors of my eyelids, and I could not turn it away disappointed.",
@@ -74,7 +74,7 @@ const ScriptPage = [
   {
     en: "I kept coming to the same place time and again until it grew accustomed to me.\n\nI saw the sun setting, grieving for me, and night took me in as it takes in every stranger.",
     ar: "ظللت آتي إلى نفس المكان مرات ومرات حتى اعتادني.\n\nرأيت الشمس تغرب وهي محزونة من أجلي واحتواني الليل كما يحتوي كل غريب.. لم يعد لي سوى أن أرقب",
-    imgFile: "9736a363-a66e-4f2a-b129-f6c207c78bc3.jpeg"
+    imgFile: "naddaha-sunset-fields.jpeg"
   },
   {
     en: "Nothing remained for me but to watch\n\nnight and day,\n\nlight and darkness,\n\nhope and heartbreak.",
