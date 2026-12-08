@@ -15,7 +15,7 @@ const AUDIO_LEVELS = {
   water: 0.3,
   waterDrop: 0.4,
   button: 0.5,
-  siren: 0.3,
+  siren: 0.1,
   adhan: 0.1
 };
 const audioTracks = {
@@ -537,7 +537,7 @@ function changeBeat(direction) {
   const atEnd = CurrentPage === ScriptPage.length - 1;
   const nextBeat = atEnd && direction > 0 ? 0 : CurrentPage + direction;
   if (nextBeat < 0 || nextBeat >= ScriptPage.length) return;
-  playButtonSound();
+  if (!(atEnd && direction > 0)) playButtonSound();
 
   transitionCaptions(() => {
     const previousPage = CurrentPage;
