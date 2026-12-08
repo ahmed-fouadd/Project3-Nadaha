@@ -11,7 +11,7 @@ const AUDIO_LEVELS = {
   water: 0.3,
   waterDrop: 0.4,
   button: 0.5,
-  siren: 0.1,
+  siren: 0.07,
   adhan: 0.1
 };
 const audioTracks = {
