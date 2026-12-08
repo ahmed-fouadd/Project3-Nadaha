@@ -28,7 +28,7 @@ const audioTracks = {
 };
 
 // Each object below represents one complete story page. English and Arabic
-// text that belongs to the same page are stored together as one or more
+// text that belongs to the same pSage are stored together as one or more
 // paragraphs.
 const ScriptPage = [
   {
