@@ -3,6 +3,29 @@
 // dithering, and navigation behavior.
 
 const TitleImage = "NadahaTitle.jpeg";
+const GlowImage = "dither-glow.jpeg";
+const BLUE_SECTIONS = [
+  { start: 4, end: 7 },
+  { start: 12, end: 18 }
+];
+const PULSING_BACKGROUND_START_PAGE = 14;
+const PULSING_BACKGROUND_END_PAGE = 18;
+const AUDIO_LEVELS = {
+  drone: 0.18,
+  water: 0.3,
+  waterDrop: 0.4,
+  button: 0.5,
+  siren: 0.3,
+  adhan: 0.1
+};
+const audioTracks = {
+  drone: new Audio('audio/ambient-drone.flac'),
+  water: new Audio('audio/water-loop.mp3'),
+  waterDrop: new Audio('audio/water-drop.wav'),
+  button: new Audio('audio/next-button.wav'),
+  siren: new Audio('audio/seeing-siren.wav'),
+  adhan: new Audio('audio/final-adhan.flac')
+};
 
 // Each object below represents one complete story page. English and Arabic
 // text that belongs to the same page are stored together as one or more
@@ -49,8 +72,13 @@ const ScriptPage = [
     imgFile: "8dc18cd3-25bb-4b07-b80a-484653bbcf5c.jpeg"
   },
   {
-    en: "I kept coming to the same place time and again until it grew accustomed to me.\n\nI saw the sun setting, grieving for me, and night took me in as it takes in every stranger.\n\nNothing remained for me but to watch\n\nnight and day,\n\nlight and darkness,\n\nhope and heartbreak.",
-    ar: "ظللت آتي إلى نفس المكان مرات ومرات حتى اعتادني.\n\nرأيت الشمس تغرب وهي محزونة من أجلي واحتواني الليل كما يحتوي كل غريب.. لم يعد لي سوى أن أرقب\n\nالليل والنهار.\n\nالضوء والظلمات.\n\nالأمل والحسرات.",
+    en: "I kept coming to the same place time and again until it grew accustomed to me.\n\nI saw the sun setting, grieving for me, and night took me in as it takes in every stranger.",
+    ar: "ظللت آتي إلى نفس المكان مرات ومرات حتى اعتادني.\n\nرأيت الشمس تغرب وهي محزونة من أجلي واحتواني الليل كما يحتوي كل غريب.. لم يعد لي سوى أن أرقب",
+    imgFile: "9736a363-a66e-4f2a-b129-f6c207c78bc3.jpeg"
+  },
+  {
+    en: "Nothing remained for me but to watch\n\nnight and day,\n\nlight and darkness,\n\nhope and heartbreak.",
+    ar: "لم يعد لي سوى أن أرقب الليل والنهار\n\nالضوء والظلمات\n\nالأمل والحسرات.",
     imgFile: "9736a363-a66e-4f2a-b129-f6c207c78bc3.jpeg"
   },
   {
@@ -138,6 +166,7 @@ const BAYER_MATRIX = [
 ];
 
 const BLUE = [34, 211, 238];
+const BLUE_DITHER = [14, 132, 190];
 const captions = [
   document.getElementById('en-text'),
   document.getElementById('ar-text')
@@ -146,10 +175,35 @@ const captions = [
 let CurrentPage = 0;
 let loadedImages = [];
 let splashImg;
+let glowImg;
+let glowBrightness = [];
+let blueWashStartedAt = 0;
+let blueDitherStartedAt = 0;
 let isTransitioning = false;
+let audioStarted = false;
+let waterLoopStarted = false;
+const audioFadeFrames = new WeakMap();
+
+audioTracks.drone.loop = true;
+audioTracks.drone.preload = 'auto';
+audioTracks.water.loop = true;
+audioTracks.water.preload = 'auto';
+audioTracks.waterDrop.preload = 'auto';
+audioTracks.button.preload = 'auto';
+audioTracks.siren.preload = 'auto';
+audioTracks.adhan.preload = 'metadata';
+
+Object.entries(audioTracks).forEach(([name, audio]) => {
+  audio.addEventListener('error', () => {
+    console.error(`Failed to load ${name} audio`, audio.error);
+  });
+});
+
+startWaterLoop();
 
 function preload() {
   splashImg = loadImage(TitleImage);
+  glowImg = loadImage(GlowImage);
   for (let i = 0; i < ScriptPage.length; i++) {
     loadedImages[i] = loadImage(ScriptPage[i].imgFile);
   }
@@ -160,6 +214,29 @@ function setup() {
 
   const storyCanvas = createCanvas(360, 360);
   storyCanvas.parent('canvas-container');
+
+  cacheGlowBrightness();
+
+  new p5((wash) => {
+    wash.setup = () => {
+      wash.pixelDensity(1);
+      const size = getBlueWashSize(wash);
+      const canvas = wash.createCanvas(size.width, size.height);
+      canvas.parent('blue-wash');
+      wash.frameRate(24);
+    };
+
+    wash.draw = () => {
+      const state = getBlueWashState();
+      if (!state) {
+        wash.background(0);
+        return;
+      }
+      renderBlueWash(wash, state);
+    };
+
+    wash.windowResized = () => resizeBlueWash(wash);
+  });
 
   new p5((p) => {
     p.setup = () => {
@@ -181,13 +258,40 @@ function setup() {
   updateTextUI();
 }
 
+function getBlueWashSize(p) {
+  const scale = Math.min(1, 720 / p.windowWidth);
+  return {
+    width: Math.max(1, Math.round(p.windowWidth * scale)),
+    height: Math.max(1, Math.round(p.windowHeight * scale))
+  };
+}
+
+function resizeBlueWash(p) {
+  const size = getBlueWashSize(p);
+  p.resizeCanvas(size.width, size.height);
+}
+
+function cacheGlowBrightness() {
+  if (!glowImg || glowImg.width === 0) return;
+
+  glowImg.loadPixels();
+  glowBrightness = new Float32Array(glowImg.width * glowImg.height);
+  for (let i = 0; i < glowBrightness.length; i++) {
+    const pixel = i * 4;
+    glowBrightness[i] =
+      0.299 * glowImg.pixels[pixel] +
+      0.587 * glowImg.pixels[pixel + 1] +
+      0.114 * glowImg.pixels[pixel + 2];
+  }
+}
+
 function getThreshold(p) {
   const wave = p.sin(p.frameCount * 0.008) * 65;
   const drift = (p.noise(p.frameCount * 0.003) - 0.5) * 70;
   return p.constrain(128 + wave + drift, 20, 235);
 }
 
-function renderCyanBayer(p, image, threshold) {
+function renderCyanBayer(p, image, threshold, blueEngulf = false) {
   const width = p.width;
   const height = p.height;
   const source = p.createGraphics(width, height);
@@ -212,28 +316,205 @@ function renderCyanBayer(p, image, threshold) {
       const pattern = (BAYER_MATRIX[y % 4][x % 4] / 16 - 0.5) * 255;
       const isCyan = brightness[i] + pattern > threshold;
       const pixel = i * 4;
-
-      p.pixels[pixel] = isCyan ? BLUE[0] : 0;
-      p.pixels[pixel + 1] = isCyan ? BLUE[1] : 0;
-      p.pixels[pixel + 2] = isCyan ? BLUE[2] : 0;
-      p.pixels[pixel + 3] = 255;
+      if (blueEngulf) {
+        p.pixels[pixel] = 0;
+        p.pixels[pixel + 1] = 0;
+        p.pixels[pixel + 2] = 0;
+        p.pixels[pixel + 3] = isCyan ? 255 : 0;
+      } else {
+        p.pixels[pixel] = isCyan ? BLUE[0] : 0;
+        p.pixels[pixel + 1] = isCyan ? BLUE[1] : 0;
+        p.pixels[pixel + 2] = isCyan ? BLUE[2] : 0;
+        p.pixels[pixel + 3] = 255;
+      }
     }
   }
   p.updatePixels();
 }
 
 function draw() {
-  background(0);
   const image = loadedImages[CurrentPage];
   if (!image || image.width === 0) return;
-  renderCyanBayer(window, image, getThreshold(window));
+  const blueEngulf = isBlueScenePage();
+  if (blueEngulf) clear();
+  else background(0);
+  renderCyanBayer(window, image, getThreshold(window), blueEngulf);
+}
+
+function isBlueScenePage(page = CurrentPage) {
+  return BLUE_SECTIONS.some(({ start, end }) => page >= start && page <= end);
+}
+
+function isPulsingBackgroundPage(page = CurrentPage) {
+  return page >= PULSING_BACKGROUND_START_PAGE && page <= PULSING_BACKGROUND_END_PAGE;
+}
+
+function getBlueWashState() {
+  if (
+    !isBlueScenePage() ||
+    !blueWashStartedAt ||
+    glowBrightness.length === 0
+  ) {
+    return null;
+  }
+
+  const now = millis();
+  const elapsed = now - blueWashStartedAt;
+  const progress = constrain(elapsed / 1800, 0, 1);
+  return {
+    progress,
+    pulseBackground: isPulsingBackgroundPage(),
+    pulseElapsed: now - blueDitherStartedAt
+  };
+}
+
+function getBlueDitherThreshold(elapsed) {
+  return 135 + Math.sin(elapsed * 0.0025) * 35;
+}
+
+function renderBlueWash(p, state) {
+  const { width, height } = p;
+  const revealThreshold = 367 - state.progress * 495;
+  const ditherThreshold = state.pulseBackground
+    ? getBlueDitherThreshold(state.pulseElapsed)
+    : Infinity;
+  const maskScale = glowImg.width / Math.hypot(width, height);
+
+  p.loadPixels();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pixel = (y * width + x) * 4;
+      const pattern = (BAYER_MATRIX[y % 4][x % 4] / 16 - 0.5) * 255;
+      const maskX = Math.floor(
+        (x - width / 2) * maskScale + glowImg.width / 2
+      );
+      const maskY = Math.floor(
+        (y - height / 2) * maskScale + glowImg.height / 2
+      );
+      const maskLevel = glowBrightness[maskY * glowImg.width + maskX];
+      const isRevealed =
+        state.progress === 1 || maskLevel + pattern > revealThreshold;
+      const isDitherShade =
+        state.pulseBackground &&
+        state.progress === 1 &&
+        maskLevel + pattern > ditherThreshold;
+
+      if (!isRevealed) {
+        p.pixels[pixel] = 0;
+        p.pixels[pixel + 1] = 0;
+        p.pixels[pixel + 2] = 0;
+        p.pixels[pixel + 3] = 255;
+        continue;
+      }
+
+      const color = isDitherShade ? BLUE_DITHER : BLUE;
+      p.pixels[pixel] = color[0];
+      p.pixels[pixel + 1] = color[1];
+      p.pixels[pixel + 2] = color[2];
+      p.pixels[pixel + 3] = 255;
+    }
+  }
+  p.updatePixels();
 }
 
 function updateTextUI() {
   document.getElementById('en-text').textContent = ScriptPage[CurrentPage].en;
   document.getElementById('ar-text').textContent = ScriptPage[CurrentPage].ar;
+  document.getElementById('experience-screen').classList.toggle('blue-engulf', isBlueScenePage());
   document.getElementById('back-btn').disabled = CurrentPage === 0;
-  document.getElementById('next-btn').disabled = CurrentPage === ScriptPage.length - 1;
+  const nextButton = document.getElementById('next-btn');
+  const atEnd = CurrentPage === ScriptPage.length - 1;
+  nextButton.textContent = atEnd ? 'The End' : '→';
+  nextButton.setAttribute('aria-label', atEnd ? 'Restart story' : 'Next');
+}
+
+function playAudio(audio, name) {
+  const playback = audio.play();
+  if (playback && typeof playback.catch === 'function') {
+    playback.catch((error) => {
+      if (name === 'water loop' && error.name === 'NotAllowedError') {
+        waterLoopStarted = false;
+        return;
+      }
+      console.error(`Unable to play ${name}`, error);
+    });
+  }
+}
+
+function playSoundEffect(audio, name, volume) {
+  audio.pause();
+  audio.currentTime = 0;
+  audio.volume = volume;
+  playAudio(audio, name);
+}
+
+function playWaterDrop() {
+  playSoundEffect(audioTracks.waterDrop, 'water drop', AUDIO_LEVELS.waterDrop);
+}
+
+function playButtonSound() {
+  playSoundEffect(audioTracks.button, 'button sound', AUDIO_LEVELS.button);
+}
+
+function fadeAudio(audio, targetVolume, duration) {
+  const existingFrame = audioFadeFrames.get(audio);
+  if (existingFrame !== undefined) cancelAnimationFrame(existingFrame);
+
+  if (duration <= 0) {
+    audio.volume = targetVolume;
+    audioFadeFrames.delete(audio);
+    return;
+  }
+
+  const startingVolume = audio.volume;
+  const startedAt = performance.now();
+  const animate = () => {
+    const progress = Math.max(0, Math.min((performance.now() - startedAt) / duration, 1));
+    audio.volume = startingVolume + (targetVolume - startingVolume) * progress;
+    if (progress < 1) {
+      audioFadeFrames.set(audio, requestAnimationFrame(animate));
+    } else {
+      audioFadeFrames.delete(audio);
+    }
+  };
+  audioFadeFrames.set(audio, requestAnimationFrame(animate));
+}
+
+function startWaterLoop() {
+  if (waterLoopStarted) return;
+
+  waterLoopStarted = true;
+  audioTracks.water.volume = 0;
+  playAudio(audioTracks.water, 'water loop');
+  fadeAudio(audioTracks.water, AUDIO_LEVELS.water, 1800);
+}
+
+function startAudioExperience() {
+  if (audioStarted) {
+    playWaterDrop();
+    return;
+  }
+
+  audioStarted = true;
+  audioTracks.drone.volume = 0;
+  playAudio(audioTracks.drone, 'ambient drone');
+  fadeAudio(audioTracks.drone, AUDIO_LEVELS.drone, 3500);
+  startWaterLoop();
+  playWaterDrop();
+}
+
+function playFinalAdhan() {
+  audioTracks.adhan.pause();
+  audioTracks.adhan.currentTime = 0;
+  audioTracks.adhan.volume = 0;
+  playAudio(audioTracks.adhan, 'final adhan');
+  fadeAudio(audioTracks.adhan, AUDIO_LEVELS.adhan, 1800);
+}
+
+function stopFinalAdhan() {
+  fadeAudio(audioTracks.adhan, 0, 0);
+  audioTracks.adhan.pause();
+  audioTracks.adhan.currentTime = 0;
 }
 
 function transitionCaptions(update) {
@@ -253,18 +534,46 @@ function changeBeat(direction) {
   const splashVisible = !document.getElementById('splash-screen').classList.contains('hidden');
   if (splashVisible || isTransitioning) return;
 
-  const nextBeat = CurrentPage + direction;
+  const atEnd = CurrentPage === ScriptPage.length - 1;
+  const nextBeat = atEnd && direction > 0 ? 0 : CurrentPage + direction;
   if (nextBeat < 0 || nextBeat >= ScriptPage.length) return;
+  playButtonSound();
 
   transitionCaptions(() => {
+    const previousPage = CurrentPage;
     CurrentPage = nextBeat;
+    if (!isBlueScenePage(previousPage) && isBlueScenePage()) {
+      blueWashStartedAt = millis();
+      playSoundEffect(audioTracks.siren, 'blue scene siren', AUDIO_LEVELS.siren);
+    } else if (!isBlueScenePage()) {
+      blueWashStartedAt = 0;
+    }
+
+    if (!isPulsingBackgroundPage(previousPage) && isPulsingBackgroundPage()) {
+      blueDitherStartedAt = millis();
+    } else if (!isPulsingBackgroundPage()) {
+      blueDitherStartedAt = 0;
+    }
     updateTextUI();
+    if (CurrentPage === ScriptPage.length - 1 && previousPage !== CurrentPage) {
+      playFinalAdhan();
+    } else if (previousPage === ScriptPage.length - 1) {
+      stopFinalAdhan();
+    }
+    if (atEnd && direction > 0) {
+      document.getElementById('splash-screen').classList.remove('hidden');
+      playWaterDrop();
+    }
   });
 }
 
 document.getElementById('begin-btn').addEventListener('click', () => {
+  playButtonSound();
   CurrentPage = 0;
+  blueWashStartedAt = 0;
+  blueDitherStartedAt = 0;
   updateTextUI();
+  startAudioExperience();
   captions.forEach((caption) => caption.classList.remove('is-changing'));
   document.getElementById('splash-screen').classList.add('hidden');
 });
