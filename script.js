@@ -1,7 +1,3 @@
-// This file is loaded from index.html after the p5.js library.
-// It combines the story data, the opening splash screen, animated image
-// dithering, and navigation behavior.
-
 const TitleImage = "NadahaTitle.jpeg";
 const GlowImage = "dither-glow.jpeg";
 const BLUE_SECTIONS = [
@@ -26,10 +22,6 @@ const audioTracks = {
   siren: new Audio('audio/seeing-siren.wav'),
   adhan: new Audio('audio/final-adhan.flac')
 };
-
-// Each object below represents one complete story page. English and Arabic
-// text that belongs to the same pSage are stored together as one or more
-// paragraphs.
 const ScriptPage = [
   {
     en: "Who among us is without secrets?",
@@ -49,7 +41,7 @@ const ScriptPage = [
   {
     en: "I used to let my soul rest in that hidden paradise…\n\nuntil I heard faint whispers and saw dim light, knocking at the doors of my eyelids, and I could not turn it away disappointed.",
     ar: "كنت أدع روحي تستكين في ذلك الفردوس الخفي…\n\nإلى أن سمعت دقات هامسة لأرى الضوء الخافت وهو يطرق أبواب جفوني ولم أستطع أن أرده خائبا.",
-    imgFile: "22d02d77-5d1d-45c7-89d1-a583fe684e15.jpeg"
+    imgFile: "naddaha-river-fields.jpeg"
   },
   {
     en: "A sky-blue hue seeped into me.\n\nIt was her.",

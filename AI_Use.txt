@@ -3,7 +3,7 @@ AI Use Documentation
 AI tool: GitHub Copilot
 
 Specific uses:
-- Assisted with JavaScript changes for the p5.js image dithering, blue scene transitions, and story navigation in script.js.
+- Assisted with JavaScript changes for the p5.js image dithering, blue scene transition, and story navigation in script.js.
         - Dithering Effect from: https://editor.p5js.org/brain/sketches/hU0ANATF-
 - Helped with implementing and audio looping and fades
-- Used to debug issues with responsiveness and 
+- Used to debug issues with responsiveness and formatting
